@@ -1,0 +1,16 @@
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:20px;color:#1b2430;">
+  <tr>
+    {{#photoUrl}}
+    <td style="padding:0 16px 0 0;vertical-align:top;">
+      <img src="{{photoUrl}}" width="72" height="72" alt="{{displayName}}" style="display:block;width:72px;height:72px;border:0;border-radius:36px;">
+    </td>
+    {{/photoUrl}}
+    <td style="vertical-align:top;">
+      <p style="margin:0;font-size:16px;line-height:22px;font-weight:bold;color:#1b2430;">{{displayName}}</p>
+      {{#jobTitle}}<p style="margin:0;color:#4d5a6b;">{{jobTitle}}</p>{{/jobTitle}}
+      {{#department}}<p style="margin:0;color:#4d5a6b;">{{department}}</p>{{/department}}
+      {{#mail}}<p style="margin:8px 0 0 0;"><a href="mailto:{{mail}}" style="color:#1f4e8c;text-decoration:none;">{{mail}}</a></p>{{/mail}}
+      {{#phone}}<p style="margin:0;"><a href="{{phoneUri}}" style="color:#1f4e8c;text-decoration:none;">{{phone}}</a></p>{{/phone}}
+    </td>
+  </tr>
+</table>

@@ -1,0 +1,16 @@
+{
+  "name": "signature-studio",
+  "private": true,
+  "workspaces": [
+    "src/web"
+  ],
+  "scripts": {
+    "dev": "concurrently --names api,web --prefix-colors blue,magenta --kill-others-on-fail \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "dotnet watch --project src/SignatureStudio.Api --non-interactive",
+    "dev:web": "npm run dev --workspace web",
+    "test": "dotnet test --solution SignatureStudio.sln && npm test --workspace web"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

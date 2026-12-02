@@ -38,5 +38,6 @@ src/
   SignatureStudio.Blazor/   Blazor WebAssembly custom element
   web/                      React + TypeScript + Vite + Less
 tests/
+  SignatureStudio.Core.Tests/
   SignatureStudio.Api.Tests/
 ```

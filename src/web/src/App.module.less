@@ -1,0 +1,47 @@
+.layout {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.header {
+  padding: @space-6 @space-4;
+  background: @color-primary;
+  color: @color-on-primary;
+
+  .from-breakpoint(@breakpoint-md, {
+    padding-inline: @space-8;
+  });
+}
+
+.headerInner,
+.main {
+  width: 100%;
+  max-width: @content-max-width;
+  margin-inline: auto;
+}
+
+.title {
+  font-size: @font-size-xl;
+  line-height: 1.2;
+}
+
+.tagline {
+  margin-top: @space-2;
+  font-size: @font-size-base;
+}
+
+.main {
+  flex: 1;
+  padding: @space-6 @space-4;
+
+  .from-breakpoint(@breakpoint-md, {
+    padding-inline: @space-8;
+  });
+}
+
+.placeholder {
+  .card();
+  padding: @space-6;
+  color: @color-text-muted;
+}

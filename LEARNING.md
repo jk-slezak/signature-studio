@@ -200,3 +200,40 @@ Notes from each milestone of the project. Each entry maps a .NET concept to its 
 - **Analyzers:** `AnalysisLevel=latest-recommended` + `EnforceCodeStyleInBuild` work like a stricter ESLint config. Combined with `TreatWarningsAsErrors`, they fail the build. They found 2 things: seal a record, and underscores in test names. Underscored test names are a deliberate convention, so the test projects turn off `CA1707`.
 - **One type per file and feature folders:** `Program.cs` now only wires things up. Health, the SPA fallback and the security headers live in `Health/` and `Hosting/`, next to `Users/`, `Templates/` and `Signatures/`.
 - A local `const string ApiTitle` in top-level statements removes a duplicated string.
+
+## Milestone 4: the React frontend talks to the C# API
+
+This milestone is mostly familiar ground, so these notes focus on where the two worlds meet and on the decisions behind the UI.
+
+### Contract between C# and TypeScript
+
+| C# (API) | TypeScript (web) | Notes |
+|---|---|---|
+| `record UserDto(string Id, string? JobTitle, ...)` | `interface User { id: string; jobTitle: string \| null }` | `System.Text.Json` writes camelCase by default, and a `null` value is sent as `null`, not left out. So `string?` maps to `string \| null`, not to an optional property. |
+| `TypedResults.Problem(...)` → `application/problem+json` | `ApiError` with `status` and `problem` | One `requestJson` helper turns every non-2xx response into an `ApiError`. Its message is `detail ?? title ?? statusText`, so the UI shows the API's own wording. |
+| `[Required, StringLength(128)]` → `errors` map | `ProblemDetails.errors?: Record<string, string[]>` | Validation problems are the same RFC 9457 shape with an extra `errors` dictionary. |
+
+- The types are written by hand because there are only 4 DTOs. `openapi-typescript` could generate them from `/openapi/v1.json`, but its current release requires TypeScript 5.x and this project uses 6.0.
+
+### Data fetching
+
+- `POST /api/signatures/render` is used as a **query**, not a mutation. It has no side effects and the same input gives the same HTML, so caching by `['signature', userId, templateId]` is correct: switching back to a person you already viewed is instant.
+- `skipToken` (TanStack Query 5) instead of `enabled: false`: the query function only exists when both ids exist, so TypeScript knows they are strings inside it.
+- `placeholderData: keepPreviousData` keeps the old preview on screen while the new one loads. The preview is dimmed with `aria-busy`, and the copy buttons are disabled meanwhile, so nobody copies the previous person's signature by accident.
+- The first person and template are selected by **derived state** (`chosenId ?? items[0].id`), not by a `useEffect` that sets state after loading. Fewer renders, and no moment with an empty selection.
+- `<CopyActions key={html}>` resets the "copied" message whenever the signature changes. Changing `key` remounts a component; that's React's built-in way to reset state.
+- Tests use **MSW 3** with `setupServer` to fake the API at the network level, so components are tested with the real `fetch` and TanStack Query, not with mocked hooks. In v3 the option is called `onUnhandledFrame` (it was `onUnhandledRequest`).
+
+### Accessibility choices
+
+- Both pickers are native **radio groups**: `<fieldset>` + `<legend>` + visually hidden `<input type="radio">` inside a `<label>` card. The browser provides arrow-key navigation, a single tab stop and screen reader announcements ("radio, 1 of 10, checked") for free. A custom ARIA listbox would need all of that written by hand.
+- The `<legend>` contains an `<h2>`, which HTML allows, so the group is both labelled and reachable by heading navigation.
+- Selected and focused cards are styled with CSS `:has(.input:checked)` and `:has(.input:focus-visible)`, so there is no extra state or class toggling in JS. The selected card gets a thicker border as well as a color change, so the state doesn't rely on color alone.
+- There's a skip link to `<main tabIndex={-1}>`, loading text is in `role="status"` and errors are in `role="alert"` with a "Try again" button.
+- `axe-core` runs on the whole rendered app in a test. I checked that it really fails by removing an image's `alt`. `color-contrast` is off there because jsdom has no layout engine; the token colors meet WCAG AA.
+
+### Email HTML in the browser
+
+- The preview is `<iframe sandbox="" srcDoc=...>`. An empty `sandbox` means no scripts and a unique origin, and the iframe keeps the app's CSS away from the signature, much like an email client shows it.
+- `srcDoc` starts with `<!doctype html>`, because without a doctype the browser renders in **quirks mode**, which changes table and image spacing.
+- "Copy signature" writes a `ClipboardItem` with two formats: `text/html`, which rich editors such as Outlook and Gmail paste as a formatted signature, and `text/plain`, a line-per-block fallback for plain-text fields. "Copy HTML" writes the source with `writeText`, for tools that ask for raw HTML.

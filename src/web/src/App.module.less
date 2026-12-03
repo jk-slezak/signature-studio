@@ -32,16 +32,37 @@
 }
 
 .main {
+  display: grid;
   flex: 1;
+  align-content: start;
+  gap: @space-8;
   padding: @space-6 @space-4;
+
+  &:focus {
+    outline: none;
+  }
 
   .from-breakpoint(@breakpoint-md, {
     padding-inline: @space-8;
   });
+
+  .from-breakpoint(@breakpoint-lg, {
+    grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr);
+    align-items: start;
+  });
 }
 
-.placeholder {
-  .card();
-  padding: @space-6;
-  color: @color-text-muted;
+.people {
+  min-width: 0;
+}
+
+.workspace {
+  display: grid;
+  gap: @space-6;
+  min-width: 0;
+
+  .from-breakpoint(@breakpoint-lg, {
+    position: sticky;
+    top: @space-6;
+  });
 }

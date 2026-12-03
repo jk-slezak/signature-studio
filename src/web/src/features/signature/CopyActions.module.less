@@ -1,0 +1,32 @@
+.actions {
+  display: grid;
+  gap: @space-2;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: @space-2;
+}
+
+.primary {
+  .button-primary();
+}
+
+.secondary {
+  .button-secondary();
+}
+
+.status,
+.error {
+  min-height: 1lh;
+  font-size: @font-size-sm;
+}
+
+.status {
+  color: @color-text-muted;
+}
+
+.error {
+  color: @color-danger;
+}

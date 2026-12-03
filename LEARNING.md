@@ -150,6 +150,14 @@ Notes from each milestone of the project. Each entry maps a .NET concept to its 
 - `bool[,]` is a real 2D array (↔ `boolean[][]` in TS, which is an array of arrays).
 - `const` (compile-time constant, like an inlined literal) vs `static readonly` (set once at runtime, used for arrays and objects).
 
+### The smallest endpoint: `GET /api/templates`
+
+- `SignatureTemplates.All.Select(TemplateDto.From).ToArray()`: `TemplateDto.From` is passed as a **method group**, without a lambda, like `templates.map(TemplateDto.from)` in TS.
+- `private static Ok<TemplateDto[]> GetTemplates() => ...` is an **expression-bodied member**: the body is a single expression, like an arrow function with no braces.
+- The handler is synchronous and has no parameters, because the templates are compiled into Core and need no DI or I/O. Minimal APIs accept sync and async handlers alike.
+- A separate `TemplateDto` keeps the HTML out of the list response. The API contract is decoupled from the domain record, so adding a field to `SignatureTemplate` doesn't change the JSON.
+- The static factory `TemplateDto.From(...)` lives on the DTO, the same pattern as `UserDto.From(...)`.
+
 ### Testing the API
 
 - `ApiFactory : WebApplicationFactory<Program>` is shared by test classes through `IClassFixture<ApiFactory>`, so the in-memory server starts once per test class.

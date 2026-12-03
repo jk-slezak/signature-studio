@@ -43,7 +43,7 @@ public class ApiConventionsTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         var paths = JsonDocument.Parse(json).RootElement.GetProperty("paths").EnumerateObject().Select(path => path.Name);
         Assert.Superset(
-            new HashSet<string> { "/api/health", "/api/users", "/api/users/{id}/photo", "/api/signatures/render" },
+            new HashSet<string> { "/api/health", "/api/users", "/api/users/{id}/photo", "/api/templates", "/api/signatures/render" },
             paths.ToHashSet());
     }
 

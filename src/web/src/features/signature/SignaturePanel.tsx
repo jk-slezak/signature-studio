@@ -1,18 +1,19 @@
 import { useId } from 'react'
 import { useRenderedSignature } from '../../api/queries.ts'
-import { QueryContent } from '../../components/QueryContent/QueryContent.tsx'
+import type { User } from '../../api/types.ts'
+import { QueryError } from '../../components/QueryError/QueryError.tsx'
 import { CopyActions } from './CopyActions.tsx'
 import { SignaturePreview } from './SignaturePreview.tsx'
 import styles from './SignaturePanel.module.less'
 
 interface SignaturePanelProps {
-  userId: string | undefined
+  user: User | undefined
   templateId: string | undefined
 }
 
-export function SignaturePanel({ userId, templateId }: SignaturePanelProps) {
+export function SignaturePanel({ user, templateId }: SignaturePanelProps) {
   const headingId = useId()
-  const signature = useRenderedSignature(userId, templateId)
+  const signature = useRenderedSignature(user?.id, templateId)
   const currentHtml = signature.isPlaceholderData ? undefined : signature.data?.html
 
   return (
@@ -20,13 +21,16 @@ export function SignaturePanel({ userId, templateId }: SignaturePanelProps) {
       <h2 id={headingId} className={styles.heading}>
         Preview
       </h2>
-      <QueryContent
-        query={signature}
-        loadingLabel={userId && templateId ? 'Rendering signature…' : 'The preview appears once a person and a template are selected.'}
-      >
-        {({ html }) => <SignaturePreview html={html} isUpdating={signature.isPlaceholderData} />}
-      </QueryContent>
-      <CopyActions key={currentHtml} html={currentHtml} />
+      {user && templateId ? (
+        <SignaturePreview user={user} templateId={templateId} />
+      ) : (
+        <p className={styles.hint}>The preview appears once a person and a template are selected.</p>
+      )}
+      {signature.isError ? (
+        <QueryError error={signature.error} onRetry={() => void signature.refetch()} />
+      ) : (
+        <CopyActions key={currentHtml} html={currentHtml} />
+      )}
     </section>
   )
 }

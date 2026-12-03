@@ -6,5 +6,8 @@ public sealed class PublicUrlOptions
 
     public Uri? BaseUrl { get; set; }
 
+    public Uri RequiredBaseUrl =>
+        BaseUrl ?? throw new InvalidOperationException($"{SectionName}:BaseUrl is not configured.");
+
     public bool HasValidBaseUrl() => BaseUrl is { IsAbsoluteUri: true, Scheme: "http" or "https" };
 }

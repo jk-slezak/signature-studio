@@ -14,6 +14,7 @@ export function App() {
   const templates = useTemplates()
   const [userId, selectUser] = useSelectedId(users.data)
   const [templateId, selectTemplate] = useSelectedId(templates.data)
+  const selectedUser = users.data?.find((user) => user.id === userId)
 
   return (
     <div className={styles.layout}>
@@ -36,7 +37,7 @@ export function App() {
           <QueryContent query={templates} loadingLabel="Loading templates…">
             {(list) => <TemplatePicker templates={list} selectedId={templateId} onSelect={selectTemplate} />}
           </QueryContent>
-          <SignaturePanel userId={userId} templateId={templateId} />
+          <SignaturePanel user={selectedUser} templateId={templateId} />
         </div>
       </main>
     </div>

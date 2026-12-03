@@ -7,6 +7,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\SignatureStudio.Blazor\SignatureStudio.Blazor.csproj" />
     <ProjectReference Include="..\SignatureStudio.Core\SignatureStudio.Core.csproj" />
   </ItemGroup>
 

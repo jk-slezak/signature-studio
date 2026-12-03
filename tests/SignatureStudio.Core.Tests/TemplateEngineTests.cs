@@ -39,6 +39,17 @@ public class TemplateEngineTests
         Assert.Equal("Tel: 123", html);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Removes_section_when_value_is_missing(string? phone)
+    {
+        var html = TemplateEngine.Render("A{{#phone}}Tel: {{phone}}{{/phone}}B", Values(("phone", phone)));
+
+        Assert.Equal("AB", html);
+    }
+
     [Fact]
     public void Resolves_sections_nested_inside_other_sections()
     {

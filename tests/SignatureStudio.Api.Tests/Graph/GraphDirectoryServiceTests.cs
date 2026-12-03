@@ -1,3 +1,5 @@
+using System.Net;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Graph;
 using Microsoft.Kiota.Abstractions.Authentication;
 using SignatureStudio.Api.Photos;
@@ -24,6 +26,13 @@ public sealed class GraphDirectoryServiceTests : IDisposable
         mobilePhone = "+48 700 000 000",
     };
 
+    private static readonly object DisabledAda = new
+    {
+        id = AdaId,
+        displayName = "Ada Nowak",
+        accountEnabled = false,
+    };
+
     private static readonly object Ben = new
     {
         id = BenId,
@@ -42,7 +51,9 @@ public sealed class GraphDirectoryServiceTests : IDisposable
     public GraphDirectoryServiceTests()
     {
         _httpClient = new HttpClient(_handler);
-        _directory = new GraphDirectoryService(new GraphServiceClient(_httpClient, new AnonymousAuthenticationProvider()));
+        _directory = new GraphDirectoryService(
+            new GraphServiceClient(_httpClient, new AnonymousAuthenticationProvider()),
+            NullLogger<GraphDirectoryService>.Instance);
     }
 
     public void Dispose()
@@ -108,6 +119,14 @@ public sealed class GraphDirectoryServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Does_not_find_a_disabled_account()
+    {
+        _handler.On(uri => uri.AbsolutePath == $"/v1.0/users/{AdaId}", () => FakeGraphHandler.Json(DisabledAda));
+
+        Assert.Null(await _directory.FindUserAsync(AdaId, CancellationToken));
+    }
+
+    [Fact]
     public async Task Returns_no_user_when_graph_does_not_know_the_id()
     {
         _handler.On(_ => true, FakeGraphHandler.NotFound);
@@ -143,6 +162,14 @@ public sealed class GraphDirectoryServiceTests : IDisposable
     public async Task Returns_no_photo_when_the_user_has_none()
     {
         _handler.On(_ => true, FakeGraphHandler.NotFound);
+
+        Assert.Null(await _directory.GetPhotoAsync(AdaId, CancellationToken));
+    }
+
+    [Fact]
+    public async Task Returns_no_photo_when_graph_refuses_access()
+    {
+        _handler.On(_ => true, () => FakeGraphHandler.Error(HttpStatusCode.Forbidden));
 
         Assert.Null(await _directory.GetPhotoAsync(AdaId, CancellationToken));
     }

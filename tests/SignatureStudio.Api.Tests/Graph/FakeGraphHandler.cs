@@ -18,8 +18,10 @@ public sealed class FakeGraphHandler : HttpMessageHandler
     public static HttpResponseMessage Json(object body, HttpStatusCode status = HttpStatusCode.OK) =>
         new(status) { Content = new StringContent(JsonSerializer.Serialize(body), System.Text.Encoding.UTF8, "application/json") };
 
-    public static HttpResponseMessage NotFound() =>
-        Json(new { error = new { code = "Request_ResourceNotFound", message = "Not found." } }, HttpStatusCode.NotFound);
+    public static HttpResponseMessage NotFound() => Error(HttpStatusCode.NotFound);
+
+    public static HttpResponseMessage Error(HttpStatusCode status) =>
+        Json(new { error = new { code = status.ToString(), message = "Graph error." } }, status);
 
     public static HttpResponseMessage Bytes(byte[] content) =>
         new(HttpStatusCode.OK) { Content = new ByteArrayContent(content) };

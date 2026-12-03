@@ -58,9 +58,10 @@ dotnet user-secrets remove "Directory:Source" --project src/SignatureStudio.Api
 
 ## What the app requests
 
-- Enabled accounts only: `GET /users?$select=id,displayName,jobTitle,department,mail,businessPhones,mobilePhone&$filter=accountEnabled eq true&$top=999`. The list follows `@odata.nextLink` up to 1,000 people and is sorted by name in the app.
+- Enabled accounts only: `GET /users?$select=id,displayName,accountEnabled,jobTitle,department,mail,businessPhones,mobilePhone&$filter=accountEnabled eq true&$top=999`. The list follows `@odata.nextLink` up to 1,000 people and is sorted by name in the app.
 - The first business phone is used in the signature.
-- Photos come from `GET /users/{id}/photo/$value`. A missing photo, or one that isn't PNG or JPEG, falls back to the generated identicon.
+- Looking a person up by id (`GET /users/{id}`) returns "not found" for disabled accounts too, so render and photo match the list.
+- Photos come from `GET /users/{id}/photo/$value`. A missing photo, one that isn't PNG or JPEG, or any Graph error on that call (for example `403` when `ProfilePhoto.Read.All` isn't consented) falls back to the generated identicon. Errors other than `404` are logged as warnings.
 - Ids that aren't Entra object ids (GUIDs) are rejected before any request is made.
 - Throttled requests (`429`) are retried by the Graph SDK, which honours the `Retry-After` header.
 

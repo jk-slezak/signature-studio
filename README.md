@@ -1,6 +1,7 @@
 # Signature Studio
 
 [![CI](https://github.com/jk-slezak/signature-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/jk-slezak/signature-studio/actions/workflows/ci.yml)
+[![Azure Pipelines](https://dev.azure.com/jakubslezak/Signature%20Studio/_apis/build/status%2Fjk-slezak.signature-studio?branchName=main)](https://dev.azure.com/jakubslezak/Signature%20Studio/_build/latest?definitionId=1&branchName=main)
 
 Generate email-client-safe HTML signatures from an organization's directory (Microsoft Graph or built-in demo data).
 
@@ -15,7 +16,7 @@ Generate email-client-safe HTML signatures from an organization's directory (Mic
 - **ASP.NET Core 10 minimal API** with OpenAPI, Swagger UI and RFC 9457 Problem Details.
 - **Microsoft Graph directory mode** with app-only access and the least privileged permissions, behind the same interface as the demo data.
 - **Security by default:** Content Security Policy, HTML encoding in every template, a configured public URL instead of the request's `Host` header, a sandboxed preview, and validated Graph ids.
-- **118 automated tests** across xUnit, bUnit and Vitest, run on GitHub Actions, with an Azure Pipelines definition next to it.
+- **118 automated tests** across xUnit, bUnit and Vitest, run on both GitHub Actions and Azure Pipelines.
 
 ## Run it
 
@@ -133,7 +134,7 @@ Run `npm test` for the .NET and web suites together.
 ## CI/CD
 
 - **GitHub Actions** ([`ci.yml`](.github/workflows/ci.yml)) runs on every push to `main` and every pull request, in three jobs: the .NET build and tests, the frontend lint, typecheck, tests and build, and the Docker image build.
-- **Azure Pipelines** ([`azure-pipelines.yml`](azure-pipelines.yml)) runs the same three jobs and publishes the test results to the run's Tests tab. Setup steps: [docs/azure-pipelines.md](docs/azure-pipelines.md).
+- **Azure Pipelines** ([`azure-pipelines.yml`](azure-pipelines.yml)) runs the same three jobs in Azure DevOps on every push to `main` and every pull request, and publishes the test results to the run's Tests tab. Setup steps: [docs/azure-pipelines.md](docs/azure-pipelines.md).
 
 ## Repository layout
 

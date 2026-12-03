@@ -295,3 +295,50 @@ I checked the policy on the published app in headless Chrome: the Blazor preview
 
 **Exercise:** add a bUnit test showing that a user without a phone gets no `tel:` link in the preview (hint: leave `Phone` out of the parameters, then assert on `srcdoc`).
 
+## Milestone 6: Microsoft Graph directory mode
+
+`GraphDirectoryService` implements the same `IDirectoryService` as the demo data, so endpoints, Core, React and Blazor didn't change. That's the payoff of the interface from milestone 3: one `AddDirectory()` call picks the implementation from configuration.
+
+### Microsoft Graph SDK ↔ JS `@microsoft/microsoft-graph-client`
+
+| C# (Microsoft.Graph 6, Kiota) | TypeScript / REST | Notes |
+|---|---|---|
+| `graph.Users.GetAsync(r => { r.QueryParameters.Select = [...]; r.QueryParameters.Filter = "..."; r.QueryParameters.Top = 999; })` | `client.api('/users').select([...]).filter('...').top(999).get()` | Kiota generates a typed **request builder** for every URL segment. `graph.Users[id].Photo.Content` is `/users/{id}/photo/$value`, checked by the compiler. |
+| `PageIterator<User, UserCollectionResponse>.CreatePageIterator(graph, firstPage, user => ...)` | a `while (page['@odata.nextLink'])` loop | The callback returns `false` to stop early, which I use for the 1,000-user cap. |
+| `catch (ApiException e) when (e.ResponseStatusCode == 404)` | `if (response.status === 404)` | Graph errors are `ODataError`, which extends Kiota's `ApiException`. `when` is an **exception filter**: the `catch` only runs if the condition is true, so other errors keep their stack trace. |
+| `Photo.Content.GetAsync()` → `Task<Stream>` | `fetch(...).then(r => r.arrayBuffer())` | Binary content comes back as a stream that I copy into a `byte[]`. |
+| `new GraphServiceClient(new ClientSecretCredential(tenantId, clientId, secret), ["https://graph.microsoft.com/.default"])` | MSAL `ConfidentialClientApplication.acquireTokenByClientCredential` | Azure.Identity fetches and caches the app-only token. `.default` means "all application permissions the admin granted". |
+| Default middleware: `RetryHandler`, `RedirectHandler`, ... | custom fetch wrappers | I checked in the package: the default pipeline includes Kiota's `RetryHandler`, which waits for the `Retry-After` header on `429` throttling. |
+
+- I verified the open questions in the installed package instead of guessing: a throwaway console app printed the `ODataError` namespace, the default handler list and the photo method's return type.
+- `$filter=accountEnabled eq true` works without "advanced query" headers, but combining `$filter` with `$orderby` doesn't, so the list is sorted in C#.
+
+### App-only vs delegated permissions
+
+- **Delegated**: the app acts *as a signed-in user* and sees what that user can see.
+- **Application (app-only)**: the app acts *as itself*. An admin consents once and the app can read every user in the tenant. Signature tools need this, because they generate signatures for everybody.
+- **Least privilege**: `User.Read.All` for users and `ProfilePhoto.Read.All` for photos are the smallest permissions the docs list for these calls. `Directory.Read.All` would also work, but it can read far more.
+- Since app-only access has no user sign-in, anyone reaching the app could list the directory. So `AddDirectory()` **throws at startup** if Graph mode is configured outside Development.
+
+### Secrets and configuration
+
+| .NET | Node | Notes |
+|---|---|---|
+| `dotnet user-secrets set "Graph:ClientSecret" "..."` | an uncommitted `.env.local` | Stored in the user profile, outside the repository, and loaded only in Development. `UserSecretsId` in the csproj is just a folder name, not a secret. |
+| `Graph__ClientSecret` environment variable | `process.env.GRAPH_CLIENT_SECRET` | `__` means nesting, like `:` in JSON. |
+| `[Required]` + `.ValidateDataAnnotations().ValidateOnStart()` | a Zod schema checked at boot | A missing setting stops the app at startup with one message per field, instead of failing on the first Graph call. |
+| `Configuration.GetValue("Directory:Source", DirectorySource.Demo)` | `process.env.X ?? 'demo'` plus parsing | Binds the string to an enum; a typo fails startup with "Failed to convert configuration value". |
+
+### Two small security points
+
+- **Path injection:** the id from `/api/users/{id}/photo` ends up in the Graph URL path. A value like `..` would turn `/v1.0/users/..` into `/v1.0/` after URL normalisation, which is a different Graph resource. Entra object ids are GUIDs, so `Guid.TryParseExact(id, "D", ...)` rejects everything else **before any request**, and a test checks that no request was sent.
+- **Content sniffing:** the photo endpoint sends `X-Content-Type-Options: nosniff`, so the declared content type is what the browser trusts. `ImageContentType.Detect` reads the leading bytes (PNG `89 50 4E 47 ...`, JPEG `FF D8 FF`) and serves only real images. Anything else falls back to the identicon. The identicon encoder now reuses the same PNG signature constant.
+
+### Testing Graph without a tenant
+
+- `FakeGraphHandler : HttpMessageHandler` is the C# equivalent of MSW: it sits under `HttpClient`, matches requests by URL, returns canned JSON or bytes, and records every request so tests can assert on the exact `$select`, `$filter` and `$top`.
+- The test client is `new GraphServiceClient(new HttpClient(handler), new AnonymousAuthenticationProvider())`. No token and no network, but the real SDK code path: request builders, JSON parsing, `PageIterator` following `@odata.nextLink`, and 404 → `ODataError`.
+- `WebApplicationFactory.WithWebHostBuilder(b => b.UseEnvironment("Production").UseSetting(...))` checks the startup rules: Graph is refused in Production, and missing credentials report all three fields.
+
+**Exercise:** write a test showing that a user with no `businessPhones` but a `mobilePhone` gets the mobile number, then make it pass in `GraphDirectoryService.ToDirectoryUser`. Today only the business phone is used.
+

@@ -18,7 +18,36 @@ public class SignatureEndpointsTests(ApiFactory factory) : IClassFixture<ApiFact
         Assert.NotNull(body);
         Assert.StartsWith("<table", body.Html);
         Assert.Contains("Anna Kowalska", body.Html);
-        Assert.Contains("src=\"http://localhost/api/users/anna-kowalska/photo\"", body.Html);
+        Assert.Contains($"src=\"{ApiFactory.PublicBaseUrl}/api/users/anna-kowalska/photo\"", body.Html);
+    }
+
+    [Fact]
+    public async Task Render_ignores_a_spoofed_host_header_in_the_photo_url()
+    {
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Host = "evil.example";
+
+        var response = await client.PostAsJsonAsync(
+            "/api/signatures/render",
+            new { userId = "anna-kowalska", templateId = "classic" },
+            TestContext.Current.CancellationToken);
+
+        var body = await response.Content.ReadFromJsonAsync<RenderSignatureResponse>(TestContext.Current.CancellationToken);
+        Assert.NotNull(body);
+        Assert.DoesNotContain("evil.example", body.Html);
+    }
+
+    [Fact]
+    public async Task Render_with_too_long_id_returns_validation_problem()
+    {
+        var tooLongId = new string('a', RenderSignatureRequest.MaxIdLength + 1);
+
+        var response = await Render(new { userId = tooLongId, templateId = "classic" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<HttpValidationProblemDetails>(TestContext.Current.CancellationToken);
+        Assert.NotNull(problem);
+        Assert.Contains("UserId", problem.Errors.Keys, StringComparer.OrdinalIgnoreCase);
     }
 
     [Fact]

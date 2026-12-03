@@ -1,13 +1,12 @@
-using Microsoft.AspNetCore.Http.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace SignatureStudio.Api.Users;
 
-public static class PhotoUrls
+public sealed class PhotoUrls(IOptions<PublicUrlOptions> options)
 {
-    public static string For(HttpRequest request, string userId) =>
-        UriHelper.BuildAbsolute(
-            request.Scheme,
-            request.Host,
-            request.PathBase,
-            $"/api/users/{Uri.EscapeDataString(userId)}/photo");
+    private readonly string _baseUrl = (options.Value.BaseUrl
+        ?? throw new InvalidOperationException($"{PublicUrlOptions.SectionName}:BaseUrl is not configured."))
+        .AbsoluteUri.TrimEnd('/');
+
+    public string For(string userId) => $"{_baseUrl}/api/users/{Uri.EscapeDataString(userId)}/photo";
 }

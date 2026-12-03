@@ -170,3 +170,33 @@ Notes from each milestone of the project. Each entry maps a .NET concept to its 
 
 - `SignatureStudio.Api.http`: requests you can run from Visual Studio, Rider or VS Code (REST Client), like a Postman collection committed with the code.
 - `AddOpenApi(options => options.AddDocumentTransformer(...))` changes the generated document, for example its title and description.
+
+## Code review: safety and project hygiene
+
+### Host header injection
+- I first built the photo URL from `request.Scheme` + `request.Host`. The client controls the `Host` header, and `AllowedHosts: "*"` accepts any value, so `Host: evil.example` put `<img src="http://evil.example/...">` into the signature HTML. That HTML gets pasted into emails sent to real recipients, so the hole could add a tracking pixel or swap the photo. Node has the same trap with `req.headers.host`.
+- I wrote the test first (`Photo_urls_ignore_a_spoofed_host_header`) and watched it fail on all 10 users, then fixed the code.
+- **Fix:** URLs that leave the app are built from **configuration**, not from the request.
+
+### Options pattern ↔ NestJS `ConfigModule` + Zod
+- `PublicUrlOptions` is a plain class bound to the `PublicUrl` section of the configuration (`appsettings.json`, environment variable `PublicUrl__BaseUrl`; the double underscore means "nested").
+- `AddOptions<T>().BindConfiguration(...).Validate(...).ValidateOnStart()` makes the app **refuse to start** with an invalid value, like validating `process.env` with Zod at boot. A test checks that an `ftp://` or relative URL throws `OptionsValidationException`.
+- `PhotoUrls` receives `IOptions<PublicUrlOptions>` through a **primary constructor** and is registered as a singleton. Endpoints inject it instead of `HttpRequest`.
+- `Uri` is bound straight from a string, and the property pattern `BaseUrl is { IsAbsoluteUri: true, Scheme: "http" or "https" }` checks several properties at once, like destructuring with conditions.
+
+### Escaping depends on context
+- HTML-encoding protects against markup injection, but not against **URI-level** injection. `href="mailto:{{mail}}"` with the value `ada?cc=spy@example.com` is valid HTML, yet the mail client adds a CC.
+- **Fix in Core:** a mail address goes into the template only if it matches a conservative pattern (no whitespace, `? & # % " < >`, exactly one `@`). Otherwise the section disappears. Phone links were already safe, because `phoneUri` keeps only digits and `+`.
+- Regex detail: `$` also matches **before a trailing `\n`**, so `ada@example.com\n` would pass. `\z` means the true end of the string.
+
+### Small hardening steps
+- Security headers (`nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`) are set in `Response.OnStarting`. That runs right before the response is sent, so the headers survive even when `UseExceptionHandler` clears the response. The equivalent in Node is `helmet()`.
+- `[StringLength(MaxIdLength)]` puts an upper bound on input that ends up echoed in error messages. A `const` declared in the record can be used inside attribute arguments.
+- CSP comes in milestone 5, because Blazor WebAssembly needs `'wasm-unsafe-eval'`.
+
+### Project hygiene
+- **Central Package Management:** `Directory.Packages.props` holds every NuGet version once, and the `.csproj` files contain only `<PackageReference Include="..." />`. That's like one catalog of versions (pnpm catalogs) instead of a version in every `package.json`. A shared MSBuild property (`$(AspNetCoreVersion)`) keeps the ASP.NET Core packages in sync.
+- **`Directory.Build.props` per folder:** `tests/Directory.Build.props` adds the xUnit packages, `OutputType Exe` and `<Using Include="Xunit" />` for every test project. It **must import the parent file** (`GetPathOfFileAbove`), because MSBuild stops at the first `Directory.Build.props` it finds.
+- **Analyzers:** `AnalysisLevel=latest-recommended` + `EnforceCodeStyleInBuild` work like a stricter ESLint config. Combined with `TreatWarningsAsErrors`, they fail the build. They found 2 things: seal a record, and underscores in test names. Underscored test names are a deliberate convention, so the test projects turn off `CA1707`.
+- **One type per file and feature folders:** `Program.cs` now only wires things up. Health, the SPA fallback and the security headers live in `Health/` and `Hosting/`, next to `Users/`, `Templates/` and `Signatures/`.
+- A local `const string ApiTitle` in top-level statements removes a duplicated string.

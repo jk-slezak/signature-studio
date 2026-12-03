@@ -18,12 +18,12 @@ public static class UserEndpoints
 
     private static async Task<Ok<UserDto[]>> GetUsers(
         IDirectoryService directory,
-        HttpRequest request,
+        PhotoUrls photoUrls,
         CancellationToken cancellationToken)
     {
         var users = await directory.GetUsersAsync(cancellationToken);
 
-        return TypedResults.Ok(users.Select(user => UserDto.From(user, PhotoUrls.For(request, user.Id))).ToArray());
+        return TypedResults.Ok(users.Select(user => UserDto.From(user, photoUrls.For(user.Id))).ToArray());
     }
 
     private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> GetUserPhoto(

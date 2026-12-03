@@ -1,4 +1,6 @@
 using System.Net;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Options;
 using System.Text;
 using System.Text.Json;
 
@@ -45,6 +47,29 @@ public class ApiConventionsTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Superset(
             new HashSet<string> { "/api/health", "/api/users", "/api/users/{id}/photo", "/api/templates", "/api/signatures/render" },
             paths.ToHashSet());
+    }
+
+    [Theory]
+    [InlineData("/api/health")]
+    [InlineData("/api/users/anna-kowalska/photo")]
+    [InlineData("/api/does-not-exist")]
+    public async Task Responses_carry_security_headers(string path)
+    {
+        var response = await factory.CreateClient().GetAsync(path, TestContext.Current.CancellationToken);
+
+        Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
+        Assert.Equal("DENY", Assert.Single(response.Headers.GetValues("X-Frame-Options")));
+        Assert.Equal("no-referrer", Assert.Single(response.Headers.GetValues("Referrer-Policy")));
+    }
+
+    [Theory]
+    [InlineData("ftp://files.example.com")]
+    [InlineData("/relative/path")]
+    public void Startup_fails_when_public_base_url_is_not_an_absolute_http_url(string baseUrl)
+    {
+        using var misconfigured = factory.WithWebHostBuilder(builder => builder.UseSetting("PublicUrl:BaseUrl", baseUrl));
+
+        Assert.Throws<OptionsValidationException>(() => misconfigured.CreateClient());
     }
 
     [Fact]

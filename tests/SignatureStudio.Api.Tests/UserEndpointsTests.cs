@@ -20,7 +20,19 @@ public class UserEndpointsTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(10, users.Length);
         var anna = Assert.Single(users, user => user.Id == "anna-kowalska");
         Assert.Equal("Head of Marketing", anna.JobTitle);
-        Assert.Equal("http://localhost/api/users/anna-kowalska/photo", anna.PhotoUrl);
+        Assert.Equal($"{ApiFactory.PublicBaseUrl}/api/users/anna-kowalska/photo", anna.PhotoUrl);
+    }
+
+    [Fact]
+    public async Task Photo_urls_ignore_a_spoofed_host_header()
+    {
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Host = "evil.example";
+
+        var users = await client.GetFromJsonAsync<UserDto[]>("/api/users", TestContext.Current.CancellationToken);
+
+        Assert.NotNull(users);
+        Assert.All(users, user => Assert.StartsWith($"{ApiFactory.PublicBaseUrl}/api/users/", user.PhotoUrl));
     }
 
     [Fact]

@@ -20,7 +20,7 @@ public static class SignatureEndpoints
     private static async Task<Results<Ok<RenderSignatureResponse>, ProblemHttpResult>> RenderSignature(
         RenderSignatureRequest body,
         IDirectoryService directory,
-        HttpRequest request,
+        PhotoUrls photoUrls,
         CancellationToken cancellationToken)
     {
         var template = SignatureTemplates.Find(body.TemplateId);
@@ -35,7 +35,7 @@ public static class SignatureEndpoints
             return ApiProblems.UserNotFound(body.UserId);
         }
 
-        var html = SignatureRenderer.Render(template, user, PhotoUrls.For(request, user.Id));
+        var html = SignatureRenderer.Render(template, user, photoUrls.For(user.Id));
 
         return TypedResults.Ok(new RenderSignatureResponse(html));
     }

@@ -8,7 +8,7 @@ RUN npm run build --workspace web
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS api
 WORKDIR /repo
-COPY global.json Directory.Build.props ./
+COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/SignatureStudio.Core/SignatureStudio.Core.csproj src/SignatureStudio.Core/
 COPY src/SignatureStudio.Api/SignatureStudio.Api.csproj src/SignatureStudio.Api/
 RUN dotnet restore src/SignatureStudio.Api

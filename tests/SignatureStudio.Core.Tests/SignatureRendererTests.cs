@@ -37,6 +37,29 @@ public class SignatureRendererTests
     }
 
     [Fact]
+    public void Links_a_plain_mail_address_with_mailto()
+    {
+        var html = Render("classic", TestUsers.Complete, TestUsers.PhotoUrl);
+
+        Assert.Contains("href=\"mailto:ada.nowak@example.com\"", html);
+    }
+
+    [Theory]
+    [InlineData("ada?cc=spy@example.com")]
+    [InlineData("ada@example.com?bcc=spy")]
+    [InlineData("ada@example.com&body=hi")]
+    [InlineData("ada@example.com#spy")]
+    [InlineData("ada@example.com\n")]
+    [InlineData("ada nowak@example.com")]
+    public void Omits_mail_that_could_inject_mailto_parameters(string mail)
+    {
+        var html = Render("classic", TestUsers.Complete with { Mail = mail }, TestUsers.PhotoUrl);
+
+        Assert.DoesNotContain("mailto:", html);
+        Assert.DoesNotContain("spy", html);
+    }
+
+    [Fact]
     public void Omits_photo_when_user_has_no_photo_url()
     {
         var html = Render("classic", TestUsers.Complete, photoUrl: null);

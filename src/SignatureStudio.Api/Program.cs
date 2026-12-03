@@ -1,21 +1,45 @@
+using SignatureStudio.Api.Signatures;
+using SignatureStudio.Api.Users;
+
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document, _, _) =>
+{
+    document.Info.Title = "Signature Studio API";
+    document.Info.Description = "Directory users, signature templates and email-client-safe signature rendering.";
+    return Task.CompletedTask;
+}));
+builder.Services.AddProblemDetails();
+builder.Services.AddValidation();
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
+builder.Services.AddSingleton<IDirectoryService, DemoDirectoryService>();
 
 var app = builder.Build();
 
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-}
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+
+app.MapOpenApi();
+app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "Signature Studio API"));
 
 app.MapStaticAssets();
 
-app.MapGet("/api/health", () => TypedResults.Ok(new HealthResponse("ok")))
+var api = app.MapGroup("/api");
+api.MapGet("/health", () => TypedResults.Ok(new HealthResponse("ok")))
+    .WithTags("Health")
     .WithName("GetHealth");
+api.MapUserEndpoints();
+api.MapSignatureEndpoints();
 
-app.MapFallbackToFile("index.html");
+app.MapFallbackToFile(SpaRoutes.Root, "index.html");
+app.MapFallbackToFile(SpaRoutes.AnyPathOutsideApi, "index.html");
 
 app.Run();
 
 record HealthResponse(string Status);
+
+static class SpaRoutes
+{
+    public const string Root = "/";
+    public const string AnyPathOutsideApi = "{*path:nonfile:regex(^(?!api(/|$)))}";
+}

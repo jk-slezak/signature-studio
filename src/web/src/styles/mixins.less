@@ -27,3 +27,46 @@
     @rules();
   }
 }
+
+.button-base() {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: @space-2;
+  min-height: 2.5rem;
+  padding: @space-2 @space-4;
+  border: 1px solid transparent;
+  border-radius: @radius-sm;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color @transition-fast,
+    border-color @transition-fast;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+}
+
+.button-primary() {
+  .button-base();
+  background: @color-primary;
+  color: @color-on-primary;
+
+  &:hover:not(:disabled) {
+    background: @color-primary-strong;
+  }
+}
+
+.button-secondary() {
+  .button-base();
+  border-color: @color-primary;
+  background: @color-surface;
+  color: @color-primary;
+
+  &:hover:not(:disabled) {
+    background: @color-primary-subtle;
+  }
+}

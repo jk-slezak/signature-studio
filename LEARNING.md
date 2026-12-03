@@ -237,3 +237,61 @@ This milestone is mostly familiar ground, so these notes focus on where the two 
 - The preview is `<iframe sandbox="" srcDoc=...>`. An empty `sandbox` means no scripts and a unique origin, and the iframe keeps the app's CSS away from the signature, much like an email client shows it.
 - `srcDoc` starts with `<!doctype html>`, because without a doctype the browser renders in **quirks mode**, which changes table and image spacing.
 - "Copy signature" writes a `ClipboardItem` with two formats: `text/html`, which rich editors such as Outlook and Gmail paste as a formatted signature, and `text/plain`, a line-per-block fallback for plain-text fields. "Copy HTML" writes the source with `writeText`, for tools that ask for raw HTML.
+
+## Milestone 5: a Blazor WebAssembly custom element inside React
+
+The preview is now `<signature-preview>`, a Blazor component compiled to WebAssembly. It calls the **same `SignatureRenderer`** the API uses, so one C# library runs on the server and in the browser. The copy buttons still use the API's HTML; a bUnit test proves both produce identical output for every template.
+
+### Razor components ↔ React components
+
+| Blazor | React | Notes |
+|---|---|---|
+| `SignaturePreview.razor` (markup + `@code`) | a `.tsx` function component | Razor mixes HTML and C#. `@if` ↔ `{cond && ...}`, and `@value` is HTML-encoded like `{value}` in JSX. |
+| `[Parameter] public string? DisplayName { get; set; }` | `props.displayName` | Parameters are public properties marked with an attribute. |
+| `OnParametersSet()` | computing values in the render body, or `useMemo` | Runs every time the parent passes new parameters. I compute the HTML there once, not on every render. |
+| `private string? _html;` | a variable derived in render | It's a field on the component instance: a Razor component is a class, not a function. |
+| `builder.RootComponents.RegisterCustomElement<SignaturePreview>("signature-preview")` | `customElements.define(...)` | The `Microsoft.AspNetCore.Components.CustomElements` package turns a component into a standard web component. |
+
+### Custom elements as the boundary between frameworks
+
+- React doesn't know Blazor exists. It renders `<signature-preview display-name="Ada Nowak" ...>` like any HTML tag, and the browser hands the attributes to Blazor.
+- **Attributes, not properties.** Blazor maps the kebab-case attribute `display-name` to the `DisplayName` parameter. HTML attributes are strings only, which is exactly what a directory user has. React 19 sets unknown props on custom elements as attributes, and an `undefined` prop removes the attribute, so Blazor gets `null`, the same as `string?`.
+- Attributes also avoid a classic custom element bug: a JS *property* set before the element is defined (before WebAssembly has loaded) shadows the real property later. Attributes are read when the element upgrades.
+- TypeScript doesn't know the tag, so `signaturePreviewElement.d.ts` adds it to `JSX.IntrinsicElements`, the TS version of a C# interface for the element's attributes.
+- `useIsCustomElementDefined` uses `customElements.whenDefined()` to show "Loading the preview engine…" until Blazor has started.
+- The jsdom tests never run WebAssembly. They check the contract (which attributes React sets), and bUnit checks what Blazor renders for those parameters. Each side is tested against the shared attribute list.
+
+### Hosting the WebAssembly files from the API
+
+- The API project references the Blazor project. `MapStaticAssets()` (.NET 9+) then serves `/_framework/*` (the .NET runtime, `dotnet.native.wasm` and the app's assemblies compiled to `.wasm`) and `/_content/...` (the custom elements JS module), with the right content types and precompressed brotli/gzip files. The old `UseBlazorFrameworkFiles()` is not needed.
+- A trap I hit: running the API **outside Development without publishing** returns `200` with an empty body for these files. Static web assets from referenced projects are only wired up in Development or from published output. Docker publishes, so production is fine.
+- Fingerprinting (`OverrideHtmlAssetPlaceholders`) is off, because there's no Blazor `index.html` whose `<script>` tags could be rewritten. React's `index.html` loads the plain `/_framework/blazor.webassembly.js`, and the `vite-ignore` attribute tells Vite not to bundle it.
+- In development, Vite proxies `/_framework` and `/_content` to the API, like `/api`.
+- **Download size:** the published `_framework` is about **2.1 MB brotli-compressed**, mostly the .NET runtime. Publishing trims unused IL (tree shaking for .NET). `InvariantGlobalization` drops the ICU culture data, because Core only does ordinal string work and HTML encoding.
+
+### Content Security Policy
+
+`ContentSecurityPolicy.Build(publicBaseUrl)` is a pure function with unit tests. The middleware sends its result on every response:
+
+| Directive | Why |
+|---|---|
+| `default-src 'self'` | Nothing loads from other origins unless allowed below. |
+| `script-src 'self' 'wasm-unsafe-eval'` | Only the app's own JS files. `'wasm-unsafe-eval'` lets the browser compile WebAssembly; it does **not** allow JS `eval`. No inline scripts. |
+| `style-src 'self'` + `style-src-attr 'unsafe-inline'` | Stylesheets only from the app, but inline `style="..."` attributes are allowed. A `srcdoc` iframe **inherits the CSP of the page that embeds it**, and email signatures are inline-styled by design. `<style>` elements stay blocked. |
+| `img-src 'self' data: <PublicUrl origin>` | Signature photos come from the configured public URL, which may be another host. `data:` is for Swagger UI icons. |
+| `connect-src 'self'` | `fetch` only to the app's own API. |
+| `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'` | No plugins, no `<base>` hijacking, no form posts elsewhere, no framing of the app (the modern `X-Frame-Options`). |
+
+I checked the policy on the published app in headless Chrome: the Blazor preview renders with its inline styles, and Swagger UI still works, because it loads only script files.
+
+### bUnit ↔ Testing Library
+
+| bUnit | Testing Library | Notes |
+|---|---|---|
+| `class SignaturePreviewTests : BunitContext` | `render()` + automatic cleanup | The test class *is* the test context, and xUnit disposes it after each test. |
+| `Render<SignaturePreview>(p => p.Add(c => c.DisplayName, "Ada"))` | `render(<SignaturePreview displayName="Ada" />)` | Parameters are typed lambdas, so a renamed parameter is a compile error, not a silent `undefined`. |
+| `preview.Render(p => p.Add(...))` | `rerender(...)` | Passes new parameters to the same instance. |
+| `preview.Find("iframe")` / `FindAll` | `container.querySelector` | CSS selectors on the rendered markup, parsed with AngleSharp. |
+
+**Exercise:** add a bUnit test showing that a user without a phone gets no `tel:` link in the preview (hint: leave `Phone` out of the parameters, then assert on `srcdoc`).
+

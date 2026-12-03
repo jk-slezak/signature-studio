@@ -17,9 +17,7 @@ export default defineConfig({
     },
   },
   server: {
-    proxy: {
-      '/api': API_URL,
-    },
+    proxy: Object.fromEntries(['/api', '/_framework', '/_content'].map((path) => [path, API_URL])),
   },
   test: {
     environment: 'jsdom',

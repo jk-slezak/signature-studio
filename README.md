@@ -23,7 +23,7 @@ npm install
 npm run dev
 ```
 
-- Web app: http://localhost:5173 (Vite proxies `/api` to the API)
+- Web app: http://localhost:5173 (Vite proxies `/api`, plus the Blazor WebAssembly files under `/_framework` and `/_content`, to the API)
 - API: http://localhost:5130
 - Swagger UI: http://localhost:5130/swagger (OpenAPI document at `/openapi/v1.json`)
 
@@ -50,7 +50,8 @@ Email recipients load signature photos from `PublicUrl:BaseUrl`, so in a real de
 ## Security notes
 
 - Directory data is HTML-encoded in every template. Mail addresses that could add `mailto:` parameters (such as `?cc=`) are left out of the signature.
-- Every response carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`.
+- Every response carries a Content Security Policy (scripts only from the app itself, plus `'wasm-unsafe-eval'` for the Blazor WebAssembly runtime; inline styles allowed only as `style` attributes, which email signatures need), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`.
+- The preview runs in a sandboxed iframe, so it can't run scripts and the app's CSS can't change it.
 - Request ids are limited to 128 characters. Outside Development, error responses are Problem Details with no stack traces.
 - Swagger UI is enabled in every environment on purpose, because this is a demo app with fictional data. A production service would usually expose it only in development.
 - The upcoming Microsoft Graph mode reads a real directory without user sign-in, so it is meant for local use only.
@@ -64,9 +65,10 @@ SignatureStudio.sln
 src/
   SignatureStudio.Core/     shared C# models and signature rendering
   SignatureStudio.Api/      ASP.NET Core minimal API
-  SignatureStudio.Blazor/   Blazor WebAssembly custom element
+  SignatureStudio.Blazor/   <signature-preview> custom element: renders previews in the browser with Core
   web/                      React + TypeScript + Vite + Less
 tests/
   SignatureStudio.Core.Tests/
   SignatureStudio.Api.Tests/
+  SignatureStudio.Blazor.Tests/   bUnit component tests
 ```

@@ -95,3 +95,70 @@ Notes from each milestone of the project. Each entry maps a .NET concept to its 
 ### Tooling
 
 - **File-based apps (.NET 10):** `dotnet run preview.cs` runs a single `.cs` file without a project, like `tsx script.ts`. A `#:project ../path/X.csproj` directive at the top references a project. I used this to render all templates into an HTML file and check them visually.
+
+## Milestone 3: demo-mode API
+
+### Dependency injection
+
+| ASP.NET Core | NestJS / Node | Notes |
+|---|---|---|
+| `builder.Services.AddSingleton<IDirectoryService, DemoDirectoryService>()` | `providers: [{ provide: DIRECTORY, useClass: DemoDirectoryService }]` | In C#, interfaces exist at runtime, so the interface itself is the injection token. NestJS needs a string, symbol or abstract class token, because TS interfaces are erased. |
+| `AddSingleton` / `AddScoped` / `AddTransient` | default singleton / `Scope.REQUEST` / `Scope.TRANSIENT` | "Scoped" means one instance per HTTP request. The demo directory has no state, so a singleton is enough. |
+| An endpoint parameter of type `IDirectoryService` | constructor injection | Minimal APIs inject services straight into handler parameters, with no controller class. |
+
+### Minimal API parameter binding
+
+- A handler is a plain method, and ASP.NET Core decides where each parameter comes from:
+  - `string id` comes from the route template `/{id}/photo` (↔ `request.params.id` / `@Param('id')`);
+  - a record such as `RenderSignatureRequest body` comes from the JSON body (↔ `@Body()`);
+  - an interface comes from DI;
+  - `HttpRequest` and `CancellationToken` are filled in by the framework.
+- `CancellationToken` ↔ `AbortSignal`. It is cancelled when the client disconnects, and I pass it down to every async call.
+- `MapGroup("/api")` + extension methods like `MapUserEndpoints(this RouteGroupBuilder api)` ↔ `fastify.register(plugin, { prefix: '/api' })` or a NestJS module. An **extension method** is a static method whose first parameter has `this`, so you call it like an instance method: `api.MapUserEndpoints()`.
+- The return type `Task<Results<Ok<UserDto[]>, ProblemHttpResult>>` ↔ a discriminated union `Promise<Ok<UserDto[]> | Problem>`. The compiler checks that I only return those types, and OpenAPI lists both responses automatically.
+
+### Errors: Problem Details (RFC 9457)
+
+- `AddProblemDetails()` + `UseExceptionHandler()` + `UseStatusCodePages()` make every error response `application/problem+json`: unhandled exceptions (500), and also empty responses such as a 404 for an unknown route. This is the equivalent of a global `setErrorHandler` in Fastify or an exception filter in NestJS.
+- `TypedResults.Problem(statusCode: 404, title: ..., detail: ...)` returns a specific problem. `ApiProblems` keeps the titles in one place.
+- **Gotcha:** in Development, minimal APIs set `RouteHandlerOptions.ThrowOnBadRequest = true`, so malformed JSON throws, and the exception handler turns it into **500**. I set it to `false` so the API returns 400 in every environment, and a test covers it.
+
+### Validation (.NET 10)
+
+- `builder.Services.AddValidation()` + DataAnnotations on the record: `record RenderSignatureRequest([Required] string UserId, [Required] string TemplateId)` ↔ a Zod schema, or class-validator `@IsNotEmpty()` + `ValidationPipe` in NestJS.
+- The validation code comes from a source generator at build time, so there's no runtime reflection.
+- `[Required]` rejects `null`, `""` and whitespace-only strings. A failure returns 400 with `errors: { "UserId": [...], "TemplateId": [...] }`. **The keys use the C# property names (PascalCase), not the JSON names.**
+- I checked this by running it, because the docs page I read didn't show the registration clearly.
+
+### Routing: an SPA fallback that doesn't hide API 404s
+
+- `MapFallbackToFile("index.html")` would also answer `/api/typo` with the React app. I constrain it to paths outside `/api` with `{*path:nonfile:regex(^(?!api(/|$)))}`:
+  - `*path` is an optional catch-all;
+  - `nonfile` skips paths that look like files (`.js`, `.png`);
+  - the `regex` part is a negative lookahead that excludes `api`.
+- **Gotcha:** route constraints reject a *missing* value, so `/` didn't match the optional catch-all. The root needs its own `MapFallbackToFile("/", "index.html")`.
+- I first tried a catch-all `/api/{**path}` that returned 404. It made the router pick that endpoint instead of answering **415 Unsupported Media Type** for a valid path with the wrong `Content-Type`.
+
+### Binary data: generating a PNG by hand
+
+- `byte[]` ↔ `Uint8Array`. `Span<byte>` ↔ a `subarray()` view, but it allocates nothing and can live on the stack (`stackalloc byte[4]`).
+- `BinaryPrimitives.WriteInt32BigEndian(span, value)` ↔ `new DataView(buf).setInt32(0, value, false)`.
+- `SHA256.HashData(bytes)` ↔ `crypto.createHash('sha256').update(bytes).digest()`. Hashing the user id makes each identicon deterministic.
+- `ZLibStream` (`System.IO.Compression`) ↔ `zlib.deflateSync`. The `using (...) { }` **block** matters here: disposing the stream flushes the compressed data before I read the buffer.
+- `System.IO.Hashing.Crc32` (a NuGet package) computes the PNG chunk checksums.
+- `readonly record struct Rgb(byte Red, byte Green, byte Blue)`: a `struct` is a **value type**, copied on assignment, with no heap allocation. TS has no equivalent. `var (red, green, blue) = color;` ↔ array/object destructuring.
+- `bool[,]` is a real 2D array (↔ `boolean[][]` in TS, which is an array of arrays).
+- `const` (compile-time constant, like an inlined literal) vs `static readonly` (set once at runtime, used for arrays and objects).
+
+### Testing the API
+
+- `ApiFactory : WebApplicationFactory<Program>` is shared by test classes through `IClassFixture<ApiFactory>`, so the in-memory server starts once per test class.
+- Tests can reuse the API's own DTOs (`UserDto`, `RenderSignatureResponse`) because the test project references the API project.
+- `GetFromJsonAsync<T>` / `ReadFromJsonAsync<T>` use web defaults: camelCase and case-insensitive (↔ `await res.json() as T`). `JsonSerializerOptions.Web` gives the same settings to `JsonSerializer`.
+- `Assert.Single(items, predicate)` returns the matching item. `Assert.Superset(expected, actual)` checks set inclusion.
+- **Gotcha:** after building once with a temporary `wwwroot/`, the static web assets manifest still pointed at the deleted folder, and every API test failed with `DirectoryNotFoundException`. `dotnet clean` fixed it.
+
+### Tooling
+
+- `SignatureStudio.Api.http`: requests you can run from Visual Studio, Rider or VS Code (REST Client), like a Postman collection committed with the code.
+- `AddOpenApi(options => options.AddDocumentTransformer(...))` changes the generated document, for example its title and description.

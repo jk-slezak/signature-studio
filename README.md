@@ -24,7 +24,22 @@ npm run dev
 ```
 
 - Web app: http://localhost:5173 (Vite proxies `/api` to the API)
-- API: http://localhost:5130, OpenAPI document at `/openapi/v1.json`
+- API: http://localhost:5130
+- Swagger UI: http://localhost:5130/swagger (OpenAPI document at `/openapi/v1.json`)
+
+## API
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/users` | Directory users with absolute photo URLs |
+| `GET` | `/api/users/{id}/photo` | User photo (PNG). Demo mode generates a deterministic identicon. |
+| `GET` | `/api/templates` | Built-in signature templates (id, name, description) |
+| `POST` | `/api/signatures/render` | Renders `{ userId, templateId }` to email-client-safe HTML |
+| `GET` | `/api/health` | Health check |
+
+Errors use [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9457) (`application/problem+json`). The demo directory contains 10 fictional people at `example.com`, so the app works without a Microsoft 365 tenant.
+
+Swagger UI is enabled in every environment on purpose: this is a demo app with fictional data. A production service would usually expose it only in development.
 
 **Tests:** run `npm test` for the .NET and web suites together.
 

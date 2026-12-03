@@ -480,3 +480,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Web build copied into the API for production hosting
+src/SignatureStudio.Api/wwwroot/

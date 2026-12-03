@@ -4,3 +4,34 @@ GET {{SignatureStudio.Api_HostAddress}}/api/health
 Accept: application/json
 
 ###
+
+GET {{SignatureStudio.Api_HostAddress}}/api/users
+Accept: application/json
+
+###
+
+GET {{SignatureStudio.Api_HostAddress}}/api/users/anna-kowalska/photo
+
+###
+
+GET {{SignatureStudio.Api_HostAddress}}/api/templates
+Accept: application/json
+
+###
+
+POST {{SignatureStudio.Api_HostAddress}}/api/signatures/render
+Content-Type: application/json
+
+{
+  "userId": "anna-kowalska",
+  "templateId": "classic"
+}
+
+###
+
+POST {{SignatureStudio.Api_HostAddress}}/api/signatures/render
+Content-Type: application/json
+
+{}
+
+###

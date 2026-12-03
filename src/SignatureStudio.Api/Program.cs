@@ -1,4 +1,5 @@
 using SignatureStudio.Api.Signatures;
+using SignatureStudio.Api.Templates;
 using SignatureStudio.Api.Users;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -29,6 +30,7 @@ api.MapGet("/health", () => TypedResults.Ok(new HealthResponse("ok")))
     .WithTags("Health")
     .WithName("GetHealth");
 api.MapUserEndpoints();
+api.MapTemplateEndpoints();
 api.MapSignatureEndpoints();
 
 app.MapFallbackToFile(SpaRoutes.Root, "index.html");

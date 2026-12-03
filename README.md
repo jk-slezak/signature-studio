@@ -16,7 +16,7 @@ Generate email-client-safe HTML signatures from an organization's directory (Mic
 - **ASP.NET Core 10 minimal API** with OpenAPI, Swagger UI and RFC 9457 Problem Details.
 - **Microsoft Graph directory mode** with app-only access and the least privileged permissions, behind the same interface as the demo data.
 - **Security by default:** Content Security Policy, HTML encoding in every template, a configured public URL instead of the request's `Host` header, a sandboxed preview, and validated Graph ids.
-- **118 automated tests** across xUnit, bUnit and Vitest, run on both GitHub Actions and Azure Pipelines.
+- **129 automated tests** across xUnit, bUnit and Vitest, run on both GitHub Actions and Azure Pipelines.
 
 ## Run it
 
@@ -126,8 +126,8 @@ Run `npm test` for the .NET and web suites together.
 
 | Suite | Tools | Tests | Covers |
 |---|---|---|---|
-| `SignatureStudio.Core.Tests` | xUnit v3 | 29 | Template engine, HTML encoding, mail and phone links |
-| `SignatureStudio.Api.Tests` | xUnit v3, `WebApplicationFactory`, fake Graph `HttpMessageHandler` | 50 | Endpoints, Problem Details, security headers, configuration rules, Graph mapping and paging |
+| `SignatureStudio.Core.Tests` | xUnit v3 | 38 | Template engine, HTML encoding, mail and phone links |
+| `SignatureStudio.Api.Tests` | xUnit v3, `WebApplicationFactory`, fake Graph `HttpMessageHandler` | 52 | Endpoints, Problem Details, security headers, configuration rules, Graph mapping and paging |
 | `SignatureStudio.Blazor.Tests` | bUnit | 10 | The `<signature-preview>` component and its sandboxed output |
 | `src/web` | Vitest, Testing Library, MSW, axe | 29 | User flows, keyboard selection, loading and error states, clipboard, accessibility |
 

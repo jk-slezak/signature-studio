@@ -368,3 +368,14 @@ The repository now builds on two CI systems from the same commands: GitHub Actio
 - Vitest writes JUnit XML with `--reporter=default --reporter=junit --outputFile.junit=<file>`. Keeping `default` keeps the normal console output.
 
 **Exercise:** make the Docker job wait for the two test jobs with `dependsOn: [Backend, Frontend]`, then compare the run's timeline with the parallel version. Which order would you keep, and why?
+
+## Review fixes
+
+A full code review of the repository found a few bugs. Each fix started with a failing test.
+
+- **Tests must not read your machine's secrets.** `WebApplicationFactory` starts the API in Development, and Development loads `dotnet user-secrets`. With `Directory:Source=Graph` stored locally, 22 API tests failed, and with credentials stored they would have called a real tenant. `ApiFactory` now pins `Directory:Source=Demo` with `UseSetting`, so the tests behave the same on every machine. In Vitest terms, it's like a test reading your `.env.local`.
+- **Degrade gracefully where it's safe, fail visibly where it isn't.** A photo error (for example `403` when `ProfilePhoto.Read.All` wasn't consented) now falls back to the identicon and logs a warning, because a missing avatar shouldn't break a signature. Errors when listing or finding people still surface as `500`, because a broken directory should be noticed.
+- **`[LoggerMessage]` ↔ `console.warn`:** the attribute on a `partial` method makes the compiler generate the logging code, with the message template parsed once and `{StatusCode}` kept as a structured field that log tools can filter on. The log line doesn't include the user id, so no personal data ends up in logs.
+- **Same rules for the list and for lookups.** The list filters `accountEnabled eq true`, but `GET /users/{id}` returns disabled accounts too. Selecting `accountEnabled` and checking it in the mapping keeps both paths consistent.
+- **Validate data you turn into links.** `tel:` links now use only the part before the first letter (which cuts off `ext. 15`, `x15` and `wew. 15`), and a phone with no digits is left out, the same way an unsafe mail address is.
+- **Separators belong to the pair, not to one side.** In the Compact template, ` | ` now sits in a section nested inside both `{{#mail}}` and `{{#phone}}`, so it only appears when both values exist.

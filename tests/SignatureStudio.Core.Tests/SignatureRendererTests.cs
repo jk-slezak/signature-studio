@@ -75,6 +75,47 @@ public class SignatureRendererTests
         Assert.DoesNotContain("tel:", html);
     }
 
+    [Theory]
+    [InlineData("n/a")]
+    [InlineData("-")]
+    [InlineData("ext. 15")]
+    public void Omits_phone_line_when_phone_has_no_digits_before_any_text(string phone)
+    {
+        var html = Render("classic", TestUsers.Complete with { Phone = phone }, TestUsers.PhotoUrl);
+
+        Assert.DoesNotContain("tel:", html);
+        Assert.DoesNotContain($">{phone}</a>", html);
+    }
+
+    [Theory]
+    [InlineData("+48 600 100 200 ext. 15")]
+    [InlineData("+48 600 100 200 x15")]
+    [InlineData("+48 600 100 200 wew. 15")]
+    public void Leaves_the_extension_out_of_the_tel_link(string phone)
+    {
+        var html = Render("classic", TestUsers.Complete with { Phone = phone }, TestUsers.PhotoUrl);
+
+        Assert.Contains("href=\"tel:+48600100200\"", html);
+        Assert.Contains($">{phone}</a>", html);
+    }
+
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    public void Compact_separates_mail_and_phone_only_when_both_exist(bool hasMail, bool hasPhone, bool expectSeparator)
+    {
+        var user = TestUsers.Complete with
+        {
+            Mail = hasMail ? TestUsers.Complete.Mail : null,
+            Phone = hasPhone ? TestUsers.Complete.Phone : null,
+        };
+
+        var html = Render("compact", user, TestUsers.PhotoUrl);
+
+        Assert.Equal(expectSeparator, html.Contains("> | </span>", StringComparison.Ordinal));
+    }
+
     private static string Render(string templateId, DirectoryUser user, string? photoUrl)
     {
         var template = SignatureTemplates.Find(templateId);

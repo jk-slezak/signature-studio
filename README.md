@@ -39,7 +39,21 @@ npm run dev
 
 Errors use [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9457) (`application/problem+json`). The demo directory contains 10 fictional people at `example.com`, so the app works without a Microsoft 365 tenant.
 
-Swagger UI is enabled in every environment on purpose: this is a demo app with fictional data. A production service would usually expose it only in development.
+## Configuration
+
+| Setting | Environment variable | Default | Purpose |
+|---|---|---|---|
+| `PublicUrl:BaseUrl` | `PublicUrl__BaseUrl` | `http://localhost:5173` (dev), `http://localhost:8080` (Docker) | Public base URL used for photo links inside signatures |
+
+Email recipients load signature photos from `PublicUrl:BaseUrl`, so in a real deployment it must be the public `https://` address of the app. The API never builds links from the request's `Host` header, and it refuses to start if the value is not an absolute `http` or `https` URL.
+
+## Security notes
+
+- Directory data is HTML-encoded in every template. Mail addresses that could add `mailto:` parameters (such as `?cc=`) are left out of the signature.
+- Every response carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`.
+- Request ids are limited to 128 characters. Outside Development, error responses are Problem Details with no stack traces.
+- Swagger UI is enabled in every environment on purpose, because this is a demo app with fictional data. A production service would usually expose it only in development.
+- The upcoming Microsoft Graph mode reads a real directory without user sign-in, so it is meant for local use only.
 
 **Tests:** run `npm test` for the .NET and web suites together.
 

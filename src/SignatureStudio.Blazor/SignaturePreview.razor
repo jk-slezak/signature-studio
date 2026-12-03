@@ -1,0 +1,31 @@
+@if (_html is not null)
+{
+    <iframe title="Signature preview" sandbox="" srcdoc="@PreviewDocument.Wrap(_html)"></iframe>
+}
+
+@code {
+    public const string TagName = "signature-preview";
+
+    private string? _html;
+
+    [Parameter] public string? TemplateId { get; set; }
+    [Parameter] public string? UserId { get; set; }
+    [Parameter] public string? DisplayName { get; set; }
+    [Parameter] public string? JobTitle { get; set; }
+    [Parameter] public string? Department { get; set; }
+    [Parameter] public string? Mail { get; set; }
+    [Parameter] public string? Phone { get; set; }
+    [Parameter] public string? PhotoUrl { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        var template = TemplateId is null ? null : SignatureTemplates.Find(TemplateId);
+
+        _html = template is null || string.IsNullOrWhiteSpace(DisplayName)
+            ? null
+            : SignatureRenderer.Render(
+                template,
+                new DirectoryUser(UserId ?? string.Empty, DisplayName, JobTitle, Department, Mail, Phone),
+                PhotoUrl);
+    }
+}

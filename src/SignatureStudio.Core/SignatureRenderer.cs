@@ -1,6 +1,8 @@
+using System.Text.RegularExpressions;
+
 namespace SignatureStudio.Core;
 
-public static class SignatureRenderer
+public static partial class SignatureRenderer
 {
     public static string Render(SignatureTemplate template, DirectoryUser user, string? photoUrl)
     {
@@ -9,7 +11,7 @@ public static class SignatureRenderer
             ["displayName"] = user.DisplayName,
             ["jobTitle"] = user.JobTitle,
             ["department"] = user.Department,
-            ["mail"] = user.Mail,
+            ["mail"] = ToMailtoSafeAddress(user.Mail),
             ["phone"] = user.Phone,
             ["phoneUri"] = ToPhoneUri(user.Phone),
             ["photoUrl"] = photoUrl,
@@ -18,8 +20,14 @@ public static class SignatureRenderer
         return TemplateEngine.Render(template.Html, values).Trim();
     }
 
+    private static string? ToMailtoSafeAddress(string? mail) =>
+        mail is not null && MailtoSafeAddressPattern().IsMatch(mail) ? mail : null;
+
     private static string? ToPhoneUri(string? phone) =>
         string.IsNullOrWhiteSpace(phone)
             ? null
             : "tel:" + string.Concat(phone.Where(c => char.IsAsciiDigit(c) || c == '+'));
+
+    [GeneratedRegex(@"^[^\s@?&#%""<>]+@[^\s@?&#%""<>]+\z")]
+    private static partial Regex MailtoSafeAddressPattern();
 }

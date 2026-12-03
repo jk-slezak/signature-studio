@@ -342,3 +342,29 @@ I checked the policy on the published app in headless Chrome: the Blazor preview
 
 **Exercise:** write a test showing that a user with no `businessPhones` but a `mobilePhone` gets the mobile number, then make it pass in `GraphDirectoryService.ToDirectoryUser`. Today only the business phone is used.
 
+
+## Milestone 7: Azure Pipelines and the final README
+
+The repository now builds on two CI systems from the same commands: GitHub Actions (`.github/workflows/ci.yml`) and Azure Pipelines (`azure-pipelines.yml`).
+
+### Azure Pipelines ↔ GitHub Actions
+
+| Azure Pipelines | GitHub Actions | Notes |
+|---|---|---|
+| `trigger:` and `pr:` | `on: push` and `on: pull_request` | For a GitHub repository, `pr:` lists the target branches of pull requests. |
+| `pool: vmImage: ubuntu-latest` | `runs-on: ubuntu-latest` | Microsoft-hosted agent. |
+| `stages` → `jobs` → `steps` | `jobs` → `steps` | Stages are an extra level, useful later for build → deploy. Jobs without `dependsOn` may run in parallel, but the free tier has one hosted job at a time, so they queue. |
+| `- task: UseDotNet@2` with `useGlobalJson: true` | `uses: actions/setup-dotnet` with `global-json-file` | Both read the SDK version from `global.json`. |
+| `- task: UseNode@1` with `versionSource: fromFile` | `uses: actions/setup-node` with `node-version-file` | Both read `.nvmrc`. |
+| `- script:` | `- run:` | A shell command. |
+| `- task: Cache@2` with `npm_config_cache` | `setup-node` with `cache: npm` | Cache npm's download folder keyed on `package-lock.json`, not `node_modules`, because `npm ci` deletes it anyway. |
+| `condition: succeededOrFailed()` | `if: success() \|\| failure()` | Runs even after a failed step, but not when the run is cancelled (`always()` would also run then). |
+| `- task: PublishTestResults@2` | a test reporter action | Shows each test in the run's Tests tab. |
+
+### Test reports from Microsoft.Testing.Platform
+
+- With the new runner (`"test": { "runner": "Microsoft.Testing.Platform" }` in `global.json`), the xUnit v3 test apps take their own report options: `dotnet test --solution ... --report-xunit-trx --results-directory <dir>` writes one TRX file per test project.
+- TRX is the Visual Studio test result format, which `PublishTestResults@2` reads as `testResultsFormat: VSTest`.
+- Vitest writes JUnit XML with `--reporter=default --reporter=junit --outputFile.junit=<file>`. Keeping `default` keeps the normal console output.
+
+**Exercise:** make the Docker job wait for the two test jobs with `dependsOn: [Backend, Frontend]`, then compare the run's timeline with the parallel version. Which order would you keep, and why?

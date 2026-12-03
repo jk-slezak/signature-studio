@@ -6,14 +6,15 @@ using SignatureStudio.Core;
 
 namespace SignatureStudio.Api.Users.Graph;
 
-public sealed class GraphDirectoryService(GraphServiceClient graph) : IDirectoryService
+public sealed partial class GraphDirectoryService(GraphServiceClient graph, ILogger<GraphDirectoryService> logger)
+    : IDirectoryService
 {
     public const int MaxUsers = 1000;
     public const int PageSize = 999;
     public const string EnabledAccountsFilter = "accountEnabled eq true";
 
     public static readonly string[] SelectedProperties =
-        ["id", "displayName", "jobTitle", "department", "mail", "businessPhones", "mobilePhone"];
+        ["id", "displayName", "accountEnabled", "jobTitle", "department", "mail", "businessPhones", "mobilePhone"];
 
     public async Task<IReadOnlyList<DirectoryUser>> GetUsersAsync(CancellationToken cancellationToken)
     {
@@ -65,7 +66,7 @@ public sealed class GraphDirectoryService(GraphServiceClient graph) : IDirectory
             return null;
         }
 
-        await using var photo = await NullWhenNotFound(() => graph.Users[id].Photo.Content.GetAsync(
+        await using var photo = await NullOnAnyError(() => graph.Users[id].Photo.Content.GetAsync(
             cancellationToken: cancellationToken));
 
         if (photo is null)
@@ -83,7 +84,7 @@ public sealed class GraphDirectoryService(GraphServiceClient graph) : IDirectory
     private static bool IsObjectId(string id) => Guid.TryParseExact(id, "D", out _);
 
     private static DirectoryUser? ToDirectoryUser(User user) =>
-        string.IsNullOrEmpty(user.Id) || string.IsNullOrWhiteSpace(user.DisplayName)
+        string.IsNullOrEmpty(user.Id) || string.IsNullOrWhiteSpace(user.DisplayName) || user.AccountEnabled == false
             ? null
             : new DirectoryUser(
                 user.Id,
@@ -105,4 +106,21 @@ public sealed class GraphDirectoryService(GraphServiceClient graph) : IDirectory
             return null;
         }
     }
+
+    private async Task<T?> NullOnAnyError<T>(Func<Task<T?>> request)
+        where T : class
+    {
+        try
+        {
+            return await NullWhenNotFound(request);
+        }
+        catch (ApiException error)
+        {
+            LogPhotoUnavailable(error.ResponseStatusCode);
+            return null;
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Graph returned {StatusCode} for a user photo, falling back to the identicon.")]
+    private partial void LogPhotoUnavailable(int statusCode);
 }

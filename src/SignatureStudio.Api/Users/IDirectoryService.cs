@@ -10,5 +10,3 @@ public interface IDirectoryService
 
     Task<UserPhoto?> GetPhotoAsync(string id, CancellationToken cancellationToken);
 }
-
-public sealed record UserPhoto(byte[] Content, string ContentType);

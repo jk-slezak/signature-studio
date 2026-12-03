@@ -22,7 +22,7 @@ builder.Services.AddOptions<PublicUrlOptions>()
     .Validate(options => options.HasValidBaseUrl(), $"{PublicUrlOptions.SectionName}:BaseUrl must be an absolute http or https URL.")
     .ValidateOnStart();
 builder.Services.AddSingleton<PhotoUrls>();
-builder.Services.AddSingleton<IDirectoryService, DemoDirectoryService>();
+builder.AddDirectory();
 
 var app = builder.Build();
 

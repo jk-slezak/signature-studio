@@ -8,7 +8,7 @@ namespace SignatureStudio.Api.Photos;
 
 public static class Identicon
 {
-    public const string ContentType = "image/png";
+    public const string ContentType = ImageContentType.Png;
     public const int SizeInPixels = GridCells * CellSizeInPixels + 2 * PaddingInPixels;
 
     private const int GridCells = 5;
@@ -20,7 +20,6 @@ public static class Identicon
     private const byte PngBitDepth = 8;
     private const byte PngFilterNone = 0;
 
-    private static readonly byte[] PngSignature = [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A];
     private static readonly Rgb Background = new(0xF0, 0xF2, 0xF5);
     private static readonly Rgb[] Palette =
     [
@@ -77,7 +76,7 @@ public static class Identicon
         header[9] = PngColorTypeRgb;
 
         using var png = new MemoryStream();
-        png.Write(PngSignature);
+        png.Write(ImageContentType.PngSignature);
         WriteChunk(png, "IHDR", header);
         WriteChunk(png, "IDAT", CompressScanlines(size, colorAt));
         WriteChunk(png, "IEND", []);

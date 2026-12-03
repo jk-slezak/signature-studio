@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Options;
+using SignatureStudio.Api.Hosting;
 using System.Text;
 using System.Text.Json;
 
@@ -60,6 +61,20 @@ public class ApiConventionsTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
         Assert.Equal("DENY", Assert.Single(response.Headers.GetValues("X-Frame-Options")));
         Assert.Equal("no-referrer", Assert.Single(response.Headers.GetValues("Referrer-Policy")));
+        Assert.Equal(
+            ContentSecurityPolicy.Build(new Uri(ApiFactory.PublicBaseUrl)),
+            Assert.Single(response.Headers.GetValues("Content-Security-Policy")));
+    }
+
+    [Theory]
+    [InlineData("/_framework/blazor.webassembly.js")]
+    [InlineData("/_content/Microsoft.AspNetCore.Components.CustomElements/Microsoft.AspNetCore.Components.CustomElements.lib.module.js")]
+    public async Task Serves_the_blazor_preview_element_scripts(string path)
+    {
+        var response = await factory.CreateClient().GetAsync(path, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/javascript", response.Content.Headers.ContentType?.MediaType);
     }
 
     [Theory]
